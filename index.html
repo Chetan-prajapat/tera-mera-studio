@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tera Mera Studio — Crafting your forever in frames</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cormorant+Garamond:wght@500;600;700&family=Great+Vibes&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/studio.css" />
+</head>
+<body>
+  <!-- ================= PUBLIC HOME TEMPLATE SHOWCASE ================= -->
+  <div id="template-gallery-overlay" class="template-gallery-overlay" role="main" aria-label="Wedding Templates Home">
+    <div class="w-full max-w-6xl flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="inline-flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-amber-300 font-semibold">
+          <span id="gallery-brand-eyebrow">✦ Tera Mera Studio</span>
+        </div>
+        <h1 class="text-2xl sm:text-4xl font-semibold text-white mt-1" style="font-family:'Cormorant Garamond',serif;">
+          Choose a Wedding Template to Edit Live
+        </h1>
+        <p id="home-site-subtitle" class="text-sm text-slate-400 mt-1">
+          Preview any invitation below, or sign in to customize names, text, themes, and sections live.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button type="button" id="home-signin-btn" class="btn-primary-gold text-xs py-2 px-4">
+          Sign In to Studio
+        </button>
+
+        <div id="home-user-controls" class="hidden flex items-center gap-2">
+          <span id="home-user-badge" class="inline-flex items-center px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs text-slate-200">
+            👤 Account
+          </span>
+          <button type="button" id="close-gallery-btn" class="btn-primary-gold text-xs py-2 px-4">
+            Open Editor →
+          </button>
+          <button type="button" id="home-logout-btn" class="btn-ghost text-xs text-rose-200 border-rose-400/30">
+            Logout
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="template-showcase-grid" class="template-showcase-grid" style="max-width: 1152px;"></div>
+  </div>
+
+  <!-- ================= PUBLIC LIVE PREVIEW MODAL ================= -->
+  <div id="guest-preview-modal" class="guest-preview-modal hidden" role="dialog" aria-label="Template Live Preview">
+    <div class="preview-toolbar" style="height: 54px;">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="guest-preview-title" class="text-sm font-semibold text-white whitespace-nowrap truncate max-w-[230px]">Template Preview</span>
+        <button type="button" id="gp-mobile-btn" class="btn-ghost active text-xs ml-1 whitespace-nowrap shrink-0">📱 Mobile</button>
+        <button type="button" id="gp-desktop-btn" class="btn-ghost text-xs whitespace-nowrap shrink-0">🖥 Desktop</button>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <select id="gp-entrance-select" class="studio-select text-xs shrink-0" style="width:auto; min-width:190px; max-width:230px; padding:5px 10px;" aria-label="Try Grand Entrance"></select>
+        <button type="button" id="gp-replay-btn" class="btn-ghost text-xs text-amber-200 border-amber-400/35 whitespace-nowrap shrink-0">↻ Replay Entrance</button>
+        <button type="button" id="gp-edit-btn" class="btn-primary-gold text-xs py-1.5 px-3.5 whitespace-nowrap shrink-0">✎ Customize This Template →</button>
+        <button type="button" id="gp-close-btn" class="btn-ghost text-xs px-2.5 shrink-0">✕</button>
+      </div>
+    </div>
+    <div class="preview-stage flex-1">
+      <div id="gp-device-frame" class="device-frame mobile">
+        <iframe id="gp-iframe" class="preview-iframe" title="Public Template Preview"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= LOGIN MODAL (GATES EDITING AREA) ================= -->
+  <section id="login-screen" class="login-screen hidden" aria-label="Editor Sign In">
+    <div class="login-card">
+      <button type="button" id="close-login-btn" class="btn-ghost px-2.5 py-1 text-xs absolute top-4 right-4" aria-label="Back to Templates">✕</button>
+
+      <div class="text-center">
+        <div class="w-12 h-12 mx-auto rounded-2xl flex items-center justify-center border border-amber-400/45 bg-amber-500/15 text-amber-300 font-bold text-lg mb-3" style="font-family:'Cormorant Garamond',serif;">
+          AV
+        </div>
+        <h2 id="login-site-title" class="text-2xl font-semibold text-white" style="font-family:'Cormorant Garamond',serif;">
+          Tera Mera Studio
+        </h2>
+        <p id="login-site-subtitle" class="text-xs text-slate-400 mt-1">
+          Sign in to open the live editing studio
+        </p>
+      </div>
+
+      <div class="auth-tabs mt-5">
+        <button type="button" id="auth-tab-login" class="auth-tab-btn active">Sign In</button>
+        <button type="button" id="auth-tab-register" class="auth-tab-btn">Create Account</button>
+      </div>
+
+      <div id="login-error-box" class="hidden mt-4 p-2.5 rounded-lg border border-rose-400/40 bg-rose-500/10 text-rose-200 text-xs text-center"></div>
+
+      <!-- Sign In Form -->
+      <form id="login-form" class="mt-4 space-y-3.5">
+        <div class="field-group">
+          <label class="field-label" for="login-username">Username</label>
+          <input id="login-username" type="text" required autocomplete="username" placeholder="Enter your username" class="studio-input" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="login-password">Password</label>
+          <div class="flex gap-2">
+            <input id="login-password" type="password" required autocomplete="current-password" placeholder="Enter your password" class="studio-input" />
+            <button type="button" class="btn-ghost px-3 text-xs shrink-0 js-toggle-pw" data-target="login-password">Show</button>
+          </div>
+        </div>
+        <button type="submit" id="login-submit-btn" class="btn-primary-gold w-full py-2.5 mt-1">
+          Sign In to Studio
+        </button>
+        <p class="text-[11px] text-slate-400 text-center pt-1">
+          Sign in with your studio account to customize and publish wedding invitations.
+        </p>
+      </form>
+
+      <!-- Create Account Form -->
+      <form id="register-form" class="hidden mt-4 space-y-3">
+        <div class="field-group">
+          <label class="field-label" for="reg-username">Username</label>
+          <input id="reg-username" type="text" required placeholder="Choose a username" class="studio-input" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="reg-displayname">Display Name</label>
+          <input id="reg-displayname" type="text" required placeholder="Your full name" class="studio-input" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="reg-password">Password <span class="field-hint">(min 6 characters)</span></label>
+          <div class="flex gap-2">
+            <input id="reg-password" type="password" required minlength="6" placeholder="Create a password" class="studio-input" />
+            <button type="button" class="btn-ghost px-3 text-xs shrink-0 js-toggle-pw" data-target="reg-password">Show</button>
+          </div>
+        </div>
+        <button type="submit" id="reg-submit-btn" class="btn-primary-gold w-full py-2.5 mt-1">
+          Create Account
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= AUTHENTICATED EDITING AREA ================= -->
+  <div id="studio-shell" class="studio-shell hidden">
+    <header class="studio-topbar">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center border border-amber-400/40 bg-amber-500/15 text-amber-300 font-bold text-sm shrink-0" style="font-family: 'Cormorant Garamond', serif;">
+          AV
+        </div>
+        <div class="min-w-0">
+          <h1 id="studio-brand-title" class="text-sm font-semibold tracking-tight text-white truncate">Tera Mera Studio</h1>
+          <p id="studio-brand-subtitle" class="text-[11px] text-slate-400 hidden sm:block truncate">Crafting your forever in frames</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="mobile-view-switch bg-black/40 border border-white/10 rounded-lg p-0.5">
+          <button type="button" id="mob-view-edit" class="btn-ghost border-0 py-1 px-2.5 text-xs active">Sections</button>
+          <button type="button" id="mob-view-preview" class="btn-ghost border-0 py-1 px-2.5 text-xs">Canvas</button>
+        </div>
+
+        <span id="topbar-user-badge" class="hidden lg:inline-flex items-center px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] text-slate-300">
+          👤 Account
+        </span>
+
+        <button type="button" id="open-gallery-topbar-btn" class="btn-ghost text-xs hidden sm:inline-flex">
+          Templates
+        </button>
+
+        <div id="starter-dropdown" class="studio-dropdown hidden md:inline-block">
+          <button type="button" id="starter-dropdown-btn" class="btn-ghost text-xs whitespace-nowrap" aria-haspopup="true" aria-expanded="false">
+            Switch Preset <span class="opacity-70 text-[10px]">▾</span>
+          </button>
+          <div id="starter-dropdown-menu" class="studio-dropdown-menu" role="menu"></div>
+        </div>
+
+        <button type="button" id="topbar-save-sheet-btn" class="btn-ghost text-xs border-emerald-400/40 text-emerald-200 hidden sm:inline-flex" title="Save template changes">
+          ☁ Save Changes
+        </button>
+
+        <button type="button" id="topbar-download-btn" class="btn-primary-gold">
+          <span>⬇</span>
+          <span class="hidden sm:inline">Download Standalone HTML</span>
+          <span class="sm:hidden">Export</span>
+        </button>
+
+        <button type="button" id="topbar-logout-btn" class="btn-ghost text-xs text-rose-200 border-rose-400/30" title="Sign Out">
+          Logout
+        </button>
+      </div>
+    </header>
+
+    <div id="studio-workspace" class="studio-workspace" data-mobile-view="preview">
+      <aside id="builder-panel" class="builder-panel" aria-label="Sections and Design Panel"></aside>
+
+      <main class="preview-panel" aria-label="Live Template Canvas">
+        <div class="preview-toolbar">
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="vp-mobile-btn" class="btn-ghost active text-xs" title="Mobile Viewport">
+              📱 <span class="hidden sm:inline">Mobile</span>
+            </button>
+            <button type="button" id="vp-desktop-btn" class="btn-ghost text-xs" title="Desktop Viewport">
+              🖥 <span class="hidden sm:inline">Desktop</span>
+            </button>
+            <div class="h-4 w-px bg-white/10 mx-1 hidden sm:block"></div>
+            <button type="button" id="mode-edit-btn" class="btn-ghost active text-xs" title="Edit texts and sections directly on template">
+              ✎ <span class="hidden sm:inline">Live Edit</span>
+            </button>
+            <button type="button" id="mode-guest-btn" class="btn-ghost text-xs" title="Preview exact guest experience">
+              👁 <span class="hidden sm:inline">Guest Preview</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <div id="jump-dropdown" class="studio-dropdown hidden lg:inline-block">
+              <button type="button" id="jump-dropdown-btn" class="btn-ghost text-xs whitespace-nowrap" aria-haspopup="true" aria-expanded="false">
+                Jump to Section <span class="opacity-70 text-[10px]">▾</span>
+              </button>
+              <div id="jump-dropdown-menu" class="studio-dropdown-menu" role="menu"></div>
+            </div>
+
+            <button type="button" id="replay-animations-btn" class="btn-ghost text-xs text-amber-200 border-amber-400/35">
+              ↻ Replay Entrance
+            </button>
+            <button type="button" id="open-new-tab-btn" class="btn-ghost text-xs hidden sm:inline-flex" title="Test in Fullscreen Tab">
+              ↗
+            </button>
+          </div>
+        </div>
+
+        <div id="live-edit-banner" class="live-edit-banner">
+          <span>✎ Click any name or text directly inside the template to edit live • Hover any section to move ↑ ↓ or remove ✕</span>
+        </div>
+
+        <div class="preview-stage">
+          <div id="device-frame" class="device-frame mobile">
+            <iframe id="preview-iframe" class="preview-iframe" title="Live Wedding Template Canvas"></iframe>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="studio-toast" class="studio-toast" role="status" aria-live="polite"></div>
+
+  <script src="js/themes.js" defer></script>
+  <script src="js/state.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/music.js" defer></script>
+  <script src="js/generator.js" defer></script>
+  <script src="js/preview.js" defer></script>
+  <script src="js/builder.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
