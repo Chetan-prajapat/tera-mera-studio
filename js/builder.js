@@ -6,22 +6,14 @@
   let containerEl = null;
   let activeTab = 'sections';
   let dragFromIdx = null;
+  let userTemplatesCache = [];
+  let userTemplatesLoaded = false;
 
   const TABS = [
     {
       id: 'sections',
       label: 'Sections',
       icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`
-    },
-    {
-      id: 'design',
-      label: 'Design & FX',
-      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>`
-    },
-    {
-      id: 'events',
-      label: 'Details & Media',
-      icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`
     },
     {
       id: 'export',
@@ -87,6 +79,19 @@
     if (!containerEl) return;
     const prevScrollEl = document.getElementById('builder-scroll');
     const prevScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
+    const openDetailsKeys = [];
+    containerEl.querySelectorAll('details[open]').forEach((d, i) => {
+      openDetailsKeys.push(d.getAttribute('data-details-key') || String(i));
+    });
+    if (!userTemplatesLoaded && Atelier.Api && Atelier.Api.fetchUserTemplates && Atelier.Auth && Atelier.Auth.isLoggedIn()) {
+      userTemplatesLoaded = true;
+      Atelier.Api.fetchUserTemplates().then((res) => {
+        if (res && res.ok && Array.isArray(res.userTemplates)) {
+          userTemplatesCache = res.userTemplates;
+          render();
+        }
+      }).catch(() => {});
+    }
     const state = Atelier.State.get();
     const canViewSettings = isAdminUser();
     if (!canViewSettings && activeTab === 'db') {
@@ -118,10 +123,205 @@
     `;
 
     bindEvents();
+    if (openDetailsKeys.length) {
+      containerEl.querySelectorAll('details').forEach((d, i) => {
+        const k = d.getAttribute('data-details-key') || String(i);
+        if (openDetailsKeys.includes(k)) d.setAttribute('open', '');
+      });
+    }
     const newScrollEl = document.getElementById('builder-scroll');
     if (newScrollEl && prevScrollTop > 0) {
       newScrollEl.scrollTop = prevScrollTop;
     }
+  }
+
+  function renderInlineSectionControls(sec, s) {
+    if (sec.type === 'hero') {
+      const entrances = Atelier.State.getGrandEntrances().filter((e) => e.enabled !== false);
+      const entOpts = (entrances.length ? entrances : Atelier.State.getGrandEntrances())
+        .map((e) => `<option value="${h(e.type)}" ${s.effects.entranceType === e.type ? 'selected' : ''}>${h(e.label)}</option>`)
+        .join('');
+      const themeOpts = Object.values(Atelier.Themes.PRESETS || Atelier.Themes.THEME_PRESETS || {})
+        .map((t) => `<option value="${h(t.id)}" ${s.style.themeId === t.id ? 'selected' : ''}>${h(t.name)}</option>`)
+        .join('');
+      const fontOpts = Object.values(Atelier.Themes.FONT_PAIRINGS || {})
+        .map((fp) => `<option value="${h(fp.id)}" ${s.style.fontPairingId === fp.id ? 'selected' : ''}>${h(fp.name || fp.label || fp.id)}</option>`)
+        .join('');
+      return `
+        <div class="space-y-2 pt-2">
+          <div class="field-grid">
+            <div class="field-group">
+              <label class="field-label">Partner 1</label>
+              <input type="text" class="studio-input" data-bind="couple.partner1" value="${h(s.couple.partner1)}" />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Partner 2</label>
+              <input type="text" class="studio-input" data-bind="couple.partner2" value="${h(s.couple.partner2)}" />
+            </div>
+          </div>
+          <div class="field-grid">
+            <div class="field-group">
+              <label class="field-label">Monogram</label>
+              <input type="text" class="studio-input" data-bind="couple.monogram" value="${h(s.couple.monogram)}" maxlength="7" />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Theme Palette</label>
+              <select class="studio-select" data-bind="style.themeId">${themeOpts}</select>
+            </div>
+          </div>
+          <div class="field-grid">
+            <div class="field-group">
+              <label class="field-label">Typography</label>
+              <select class="studio-select" data-bind="style.fontPairingId">${fontOpts}</select>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Grand Entrance</label>
+              <select class="studio-select" data-bind="effects.entranceType">${entOpts}</select>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Couple Hero Portrait</label>
+            <div class="flex gap-2">
+              <input type="url" class="studio-input" id="hero-image-url-input" placeholder="https://... or Upload" value="${h(s.couple.heroImage && s.couple.heroImage.startsWith('data:') ? '[Uploaded Portrait]' : s.couple.heroImage)}" ${s.couple.heroImage && s.couple.heroImage.startsWith('data:') ? 'readonly' : ''} />
+              <label class="btn-ghost shrink-0 cursor-pointer">Upload<input type="file" accept="image/*" id="hero-img-file" class="hidden" /></label>
+              ${s.couple.heroImage ? `<button type="button" id="clear-hero-img-btn" class="btn-ghost shrink-0">✕</button>` : ''}
+            </div>
+          </div>
+          <div class="toggle-row">
+            <span class="toggle-title">Ganesha Doodle</span>
+            <input type="checkbox" class="studio-switch" data-bind-bool="effects.showGaneshaDoodle" ${s.effects.showGaneshaDoodle ? 'checked' : ''} />
+          </div>
+          <div class="toggle-row">
+            <span class="toggle-title">Ambient Particles</span>
+            <input type="checkbox" class="studio-switch" data-bind-bool="effects.enableParticles" ${s.effects.enableParticles ? 'checked' : ''} />
+          </div>
+          <div class="toggle-row">
+            <span class="toggle-title">Background Music</span>
+            <input type="checkbox" class="studio-switch" data-bind-bool="music.enabled" ${s.music && s.music.enabled ? 'checked' : ''} />
+          </div>
+          ${
+            s.music && s.music.enabled
+              ? `<div class="field-group">
+                  <label class="field-label">Music Source</label>
+                  <div class="pill-group">
+                    <button type="button" class="pill-btn ${!s.music.source || s.music.source !== 'custom' ? 'active' : ''}" data-set="music.source" data-val="synth">Built-in</button>
+                    <button type="button" class="pill-btn ${s.music.source === 'custom' ? 'active' : ''}" data-set="music.source" data-val="custom">Custom URL</button>
+                  </div>
+                </div>
+                ${
+                  s.music.source === 'custom'
+                    ? `<div class="field-group"><label class="field-label">Audio URL</label><input type="url" class="studio-input" placeholder="https://.../song.mp3" data-bind="music.customUrl" value="${h(s.music.customUrl || '')}" /></div>`
+                    : `<div class="field-group"><label class="field-label">Melody</label><select class="studio-select" data-bind="music.synthPreset"><option value="canon" ${!s.music.synthPreset || s.music.synthPreset === 'canon' ? 'selected' : ''}>Canon in D</option><option value="romantic" ${s.music.synthPreset === 'romantic' ? 'selected' : ''}>Romantic Piano</option><option value="royal" ${s.music.synthPreset === 'royal' ? 'selected' : ''}>Royal Strings</option></select></div>`
+                }`
+              : ''
+          }
+        </div>`;
+    }
+    if (sec.type === 'countdown') {
+      return `
+        <div class="space-y-2 pt-2">
+          <div class="field-group">
+            <label class="field-label">Target Date &amp; Time</label>
+            <input type="datetime-local" id="wedding-iso-input" class="studio-input" value="${h(s.wedding.dateISO)}" />
+          </div>
+          <div class="field-group">
+            <label class="field-label">Clock Style</label>
+            <div class="pill-group">
+              <button type="button" class="pill-btn ${s.effects.countdownStyle === 'flip' ? 'active' : ''}" data-set="effects.countdownStyle" data-val="flip">3D Flip</button>
+              <button type="button" class="pill-btn ${s.effects.countdownStyle === 'odometer' ? 'active' : ''}" data-set="effects.countdownStyle" data-val="odometer">Odometer</button>
+            </div>
+          </div>
+        </div>`;
+    }
+    if (sec.type === 'scratch') {
+      return `
+        <div class="space-y-2 pt-2">
+          <div class="field-group">
+            <label class="field-label">Surprise Target</label>
+            <div class="pill-group">
+              <button type="button" class="pill-btn ${s.effects.scratchTarget === 'date' ? 'active' : ''}" data-set="effects.scratchTarget" data-val="date">Date</button>
+              <button type="button" class="pill-btn ${s.effects.scratchTarget === 'venue' ? 'active' : ''}" data-set="effects.scratchTarget" data-val="venue">Venue</button>
+              <button type="button" class="pill-btn ${s.effects.scratchTarget === 'message' ? 'active' : ''}" data-set="effects.scratchTarget" data-val="message">Note</button>
+              <button type="button" class="pill-btn ${s.effects.scratchTarget === 'venue-countdown' ? 'active' : ''}" data-set="effects.scratchTarget" data-val="venue-countdown">Venue + Timer</button>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Foil</label>
+            <div class="pill-group">
+              <button type="button" class="pill-btn ${s.effects.scratchFoil === 'gold' ? 'active' : ''}" data-set="effects.scratchFoil" data-val="gold">Gold</button>
+              <button type="button" class="pill-btn ${s.effects.scratchFoil === 'silver' ? 'active' : ''}" data-set="effects.scratchFoil" data-val="silver">Silver</button>
+              <button type="button" class="pill-btn ${s.effects.scratchFoil === 'rose-gold' ? 'active' : ''}" data-set="effects.scratchFoil" data-val="rose-gold">Rose Gold</button>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Scratch Date &amp; Time (for Scratch Timer/Calendar)</label>
+            <input type="datetime-local" class="studio-input" data-bind="effects.scratchDateISO" value="${h(s.effects.scratchDateISO || s.wedding.dateISO || '')}" />
+          </div>
+          <div class="field-group">
+            <label class="field-label">Scratch Venue Maps URL</label>
+            <input type="url" class="studio-input" data-bind="effects.scratchMapsUrl" value="${h(s.effects.scratchMapsUrl || '')}" placeholder="https://maps.google.com/?q=..." />
+          </div>
+          <div class="field-group">
+            <label class="field-label">Hint Text</label>
+            <input type="text" class="studio-input" data-bind="effects.scratchHint" value="${h(s.effects.scratchHint || '')}" />
+          </div>
+          <div class="field-group">
+            <label class="field-label">Secret Message</label>
+            <input type="text" class="studio-input" data-bind="effects.scratchMessage" value="${h(s.effects.scratchMessage || '')}" />
+          </div>
+        </div>`;
+    }
+    if (sec.type === 'itinerary') {
+      const designs = (Atelier.State.getItineraryDesigns ? Atelier.State.getItineraryDesigns() : []).filter((d) => d.enabled !== false);
+      const opts = designs
+        .map((d) => `<option value="${h(d.type)}" ${(s.effects.itineraryDesign || 'classic-grid') === d.type ? 'selected' : ''}>${h(d.label)}</option>`)
+        .join('');
+      const eventMapInputs = (s.events || [])
+        .map(
+          (ev, eIdx) => `
+          <div class="field-group">
+            <label class="field-label">${h(ev.name || `Event ${eIdx + 1}`)} — Maps URL</label>
+            <input type="url" class="studio-input" data-bind="events.${eIdx}.mapsUrl" value="${h(ev.mapsUrl || '')}" placeholder="https://maps.google.com/?q=..." />
+          </div>`
+        )
+        .join('');
+      return opts
+        ? `<div class="space-y-2 pt-2">
+            <div class="field-group"><label class="field-label">Itinerary Design</label><select class="studio-select" data-bind="effects.itineraryDesign">${opts}</select></div>
+            <div class="toggle-row"><span class="toggle-title">Add to Calendar (.ics)</span><input type="checkbox" class="studio-switch" data-bind-bool="utilities.enableCalendar" ${s.utilities.enableCalendar ? 'checked' : ''} /></div>
+            <div class="toggle-row"><span class="toggle-title">Get Directions Links</span><input type="checkbox" class="studio-switch" data-bind-bool="utilities.enableDirections" ${s.utilities.enableDirections ? 'checked' : ''} /></div>
+            ${eventMapInputs}
+          </div>`
+        : '';
+    }
+    if (sec.type === 'gallery') {
+      return `
+        <div class="pt-2 field-group">
+          <label class="field-label">Gallery Mode</label>
+          <div class="pill-group">
+            <button type="button" class="pill-btn ${s.story.galleryMode === 'polaroid' ? 'active' : ''}" data-set="story.galleryMode" data-val="polaroid">Polaroids</button>
+            <button type="button" class="pill-btn ${s.story.galleryMode === 'carousel' ? 'active' : ''}" data-set="story.galleryMode" data-val="carousel">Carousel</button>
+          </div>
+        </div>`;
+    }
+    if (sec.type === 'rsvp') {
+      return `
+        <div class="space-y-2 pt-2">
+          <div class="field-group">
+            <label class="field-label">RSVP Mode</label>
+            <div class="pill-group">
+              <button type="button" class="pill-btn ${s.rsvp.mode === 'whatsapp' ? 'active' : ''}" data-set="rsvp.mode" data-val="whatsapp">WhatsApp</button>
+              <button type="button" class="pill-btn ${s.rsvp.mode === 'webhook' ? 'active' : ''}" data-set="rsvp.mode" data-val="webhook">Webhook</button>
+              <button type="button" class="pill-btn ${s.rsvp.mode === 'both' ? 'active' : ''}" data-set="rsvp.mode" data-val="both">Both</button>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label">WhatsApp Number</label>
+            <input type="text" class="studio-input" data-bind="rsvp.whatsappNumber" value="${h(s.rsvp.whatsappNumber || '')}" />
+          </div>
+        </div>`;
+    }
+    return '';
   }
 
   function renderSectionsTab(s) {
@@ -131,20 +331,31 @@
 
     const stackHtml = sections
       .map((sec, idx) => {
+        const inlineControls = renderInlineSectionControls(sec, s);
         return `
-        <div class="section-stack-item" draggable="true" data-sec-drag-idx="${idx}">
-          <div class="flex items-center gap-2 min-w-0 flex-1">
-            <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
-            <button type="button" class="text-left min-w-0 flex-1 bg-transparent border-0 p-0 cursor-pointer js-jump-sec" data-sec-id="${h(sec.id)}">
-              <div class="text-xs font-semibold text-white truncate">${h(sec.label || sec.type)}</div>
-              <div class="text-[10.5px] text-slate-400 truncate">${h(sec.heading || (sec.type === 'hero' ? `${s.couple.partner1} & ${s.couple.partner2}` : ''))}</div>
-            </button>
+        <div class="section-stack-item flex-col items-stretch" draggable="true" data-sec-drag-idx="${idx}">
+          <div class="flex items-center justify-between gap-2 w-full">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
+              <button type="button" class="text-left min-w-0 flex-1 bg-transparent border-0 p-0 cursor-pointer js-jump-sec" data-sec-id="${h(sec.id)}">
+                <div class="text-xs font-semibold text-white truncate">${h(sec.label || sec.type)}</div>
+                <div class="text-[10.5px] text-slate-400 truncate">${h(sec.heading || (sec.type === 'hero' ? `${s.couple.partner1} & ${s.couple.partner2}` : ''))}</div>
+              </button>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" class="btn-ghost px-2 py-1 text-[11px] js-sec-move" data-id="${h(sec.id)}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Move Up">↑</button>
+              <button type="button" class="btn-ghost px-2 py-1 text-[11px] js-sec-move" data-id="${h(sec.id)}" data-dir="1" ${idx === sections.length - 1 ? 'disabled' : ''} title="Move Down">↓</button>
+              <button type="button" class="btn-danger-mini js-sec-remove" data-id="${h(sec.id)}" ${sections.length <= 1 ? 'disabled' : ''} title="Remove Section">✕</button>
+            </div>
           </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button type="button" class="btn-ghost px-2 py-1 text-[11px] js-sec-move" data-id="${h(sec.id)}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Move Up">↑</button>
-            <button type="button" class="btn-ghost px-2 py-1 text-[11px] js-sec-move" data-id="${h(sec.id)}" data-dir="1" ${idx === sections.length - 1 ? 'disabled' : ''} title="Move Down">↓</button>
-            <button type="button" class="btn-danger-mini js-sec-remove" data-id="${h(sec.id)}" ${sections.length <= 1 ? 'disabled' : ''} title="Remove Section">✕</button>
-          </div>
+          ${
+            inlineControls
+              ? `<details class="mt-1.5 border-t border-white/10 pt-1.5">
+                  <summary class="text-[10.5px] text-amber-300/90 cursor-pointer select-none">Customize ${h(sec.label || sec.type)}</summary>
+                  ${inlineControls}
+                </details>`
+              : ''
+          }
         </div>
       `;
       })
@@ -186,6 +397,34 @@
           <span class="studio-section-title">Add Sections</span>
         </div>
         <div class="grid grid-cols-1 gap-2">${catalogHtml}</div>
+      </section>
+
+      <section class="studio-section">
+        <div class="studio-section-header">
+          <span class="studio-section-title">My Templates</span>
+          <button type="button" id="my-tpl-save-btn" class="btn-ghost px-2.5 py-1 text-[11px] border-amber-400/40 text-amber-200">+ Save Current</button>
+        </div>
+        <div class="space-y-1.5">
+          ${
+            userTemplatesCache.length
+              ? userTemplatesCache
+                  .map(
+                    (ut, idx) => `
+                  <div class="flex items-center justify-between gap-2 bg-black/35 border border-white/10 rounded-lg px-2.5 py-2">
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-white truncate">${h(ut.label || ut.key)}</div>
+                      <div class="text-[10px] text-slate-400 truncate">${h(ut.subtitle || '')}</div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" class="btn-ghost px-2 py-1 text-[10px] js-my-tpl-load" data-idx="${idx}">Load</button>
+                      <button type="button" class="btn-danger-mini js-my-tpl-del" data-key="${h(ut.key)}">✕</button>
+                    </div>
+                  </div>`
+                  )
+                  .join('')
+              : `<p class="text-[11px] text-slate-400">No personal templates saved yet. Click "+ Save Current" to save privately.</p>`
+          }
+        </div>
       </section>
     `;
   }
@@ -327,6 +566,14 @@
             <button type="button" class="pill-btn ${s.effects.scratchTarget === 'venue' ? 'active' : ''}" data-set="effects.scratchTarget" data-val="venue">Venue</button>
             <button type="button" class="pill-btn ${s.effects.scratchTarget === 'message' ? 'active' : ''}" data-set="effects.scratchTarget" data-val="message">Note</button>
           </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Scratch Hint Text</label>
+          <input type="text" class="studio-input" data-bind="effects.scratchHint" value="${h(s.effects.scratchHint || '')}" placeholder="Scratch the gold foil below..." />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Scratch Secret Message</label>
+          <input type="text" class="studio-input" data-bind="effects.scratchMessage" value="${h(s.effects.scratchMessage || '')}" placeholder="Your secret detail or note..." />
         </div>
 
         <div class="field-group">
@@ -588,7 +835,7 @@
 
         <div class="grid grid-cols-1 gap-2 pt-1">
           <button type="button" id="builder-download-btn" class="btn-primary-gold w-full py-2.5">
-            ⬇ Download Standalone HTML
+            ⬇ Download
           </button>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" id="builder-copy-html-btn" class="btn-ghost">Copy HTML</button>
@@ -835,6 +1082,51 @@
 
     containerEl.querySelectorAll('[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => setTab(btn.getAttribute('data-tab')));
+    });
+
+    const saveMyTplBtn = document.getElementById('my-tpl-save-btn');
+    if (saveMyTplBtn) {
+      saveMyTplBtn.addEventListener('click', async () => {
+        const cur = Atelier.State.get();
+        const label = `${cur.couple.partner1 || 'Partner 1'} & ${cur.couple.partner2 || 'Partner 2'}`;
+        const key = (cur.meta && cur.meta.uniqueId) || `${cur.templateKey || 'card'}-${Date.now().toString(36)}`;
+        const payload = Atelier.State.buildTemplatePayload({ key, label, subtitle: cur.wedding.venueName || 'My Saved Card' });
+        saveMyTplBtn.disabled = true;
+        saveMyTplBtn.textContent = 'Saving...';
+        const res = await Atelier.Api.saveUserTemplate(payload);
+        saveMyTplBtn.disabled = false;
+        saveMyTplBtn.textContent = '+ Save Current';
+        if (res && res.ok) {
+          userTemplatesCache = res.userTemplates || [];
+          render();
+          Atelier.Toast && Atelier.Toast('Saved to My Templates!');
+        } else {
+          Atelier.Toast && Atelier.Toast((res && res.error) || 'Failed to save.');
+        }
+      });
+    }
+
+    containerEl.querySelectorAll('.js-my-tpl-load').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ut = userTemplatesCache[Number(btn.getAttribute('data-idx'))];
+        if (ut && ut.data) {
+          Atelier.State.importState(ut.data);
+          Atelier.Preview.setMode(true);
+          Atelier.Toast && Atelier.Toast(`Loaded "${ut.label || ut.key}"`);
+        }
+      });
+    });
+
+    containerEl.querySelectorAll('.js-my-tpl-del').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const key = btn.getAttribute('data-key');
+        const res = await Atelier.Api.deleteUserTemplate(key);
+        if (res && res.ok) {
+          userTemplatesCache = res.userTemplates || [];
+          render();
+          Atelier.Toast && Atelier.Toast('Removed from My Templates.');
+        }
+      });
     });
 
     const openTplBtn = document.getElementById('open-templates-btn');
@@ -1160,7 +1452,16 @@
     const jsonBtn = document.getElementById('builder-export-json-btn');
     if (jsonBtn) {
       jsonBtn.addEventListener('click', () => {
-        const state = Atelier.State.get();
+        if (!userTemplatesLoaded && Atelier.Api && Atelier.Api.fetchUserTemplates && Atelier.Auth && Atelier.Auth.isLoggedIn()) {
+      userTemplatesLoaded = true;
+      Atelier.Api.fetchUserTemplates().then((res) => {
+        if (res && res.ok && Array.isArray(res.userTemplates)) {
+          userTemplatesCache = res.userTemplates;
+          render();
+        }
+      }).catch(() => {});
+    }
+    const state = Atelier.State.get();
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');

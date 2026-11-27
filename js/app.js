@@ -5,6 +5,9 @@
   let toastTimer = null;
   let workspaceBooted = false;
   let activeGuestPreviewKey = null;
+  let pendingTemplateKey = null;
+  let galleryLimit = 6;
+  let gallerySearchQuery = '';
 
   Atelier.Toast = function (message) {
     const el = document.getElementById('studio-toast');
@@ -87,18 +90,62 @@
     if (!grid) return;
     grid.innerHTML = '';
 
-    const keys = Object.keys(Atelier.State.STARTER_TEMPLATES);
-    if (!keys.length) {
+    const allKeys = Object.keys(Atelier.State.STARTER_TEMPLATES);
+    const loadMoreWrap = document.getElementById('gallery-load-more-wrap');
+    const loadMoreBtn = document.getElementById('gallery-load-more-btn');
+
+    if (!allKeys.length) {
+      if (loadMoreWrap) loadMoreWrap.classList.add('hidden');
+      const skeletonCard = `
+        <div class="template-showcase-card animate-pulse">
+          <div class="h-44 bg-white/10 w-full"></div>
+          <div class="p-4 space-y-3">
+            <div class="h-4 bg-white/15 rounded w-2/3"></div>
+            <div class="h-3 bg-white/10 rounded w-full"></div>
+            <div class="h-3 bg-white/10 rounded w-4/5"></div>
+            <div class="grid grid-cols-2 gap-2 pt-2">
+              <div class="h-8 bg-white/10 rounded-lg"></div>
+              <div class="h-8 bg-amber-400/20 rounded-lg"></div>
+            </div>
+          </div>
+        </div>
+      `;
+      grid.innerHTML = Array(6).fill(skeletonCard).join('');
+      return;
+    }
+
+    const q = gallerySearchQuery.trim().toLowerCase();
+    const filteredKeys = q
+      ? allKeys.filter((k) => {
+          const t = Atelier.State.STARTER_TEMPLATES[k];
+          const hay = `${k} ${t.label || ''} ${t.subtitle || ''} ${t.entranceLabel || ''}`.toLowerCase();
+          return hay.includes(q);
+        })
+      : allKeys;
+
+    if (!filteredKeys.length) {
+      if (loadMoreWrap) loadMoreWrap.classList.add('hidden');
       grid.innerHTML = `
         <div class="col-span-full text-center py-12 px-6 rounded-2xl border border-white/10 bg-black/25">
-          <p class="text-sm font-medium text-amber-200">No templates available yet</p>
-          <p class="text-xs text-slate-400 mt-1.5">Templates are loading or have not been initialized yet. Please check back shortly or sign in as an administrator.</p>
+          <p class="text-sm font-medium text-amber-200">No templates match "${gallerySearchQuery}"</p>
+          <p class="text-xs text-slate-400 mt-1">Try searching for Royal, Jaipur, Hindi, Gujarati, or Mandana.</p>
         </div>
       `;
       return;
     }
 
-    keys.forEach((key) => {
+    const visibleKeys = filteredKeys.slice(0, galleryLimit);
+    if (loadMoreWrap && loadMoreBtn) {
+      const remaining = filteredKeys.length - visibleKeys.length;
+      if (remaining > 0) {
+        loadMoreWrap.classList.remove('hidden');
+        loadMoreBtn.textContent = `Load More Templates (${remaining} more)`;
+      } else {
+        loadMoreWrap.classList.add('hidden');
+      }
+    }
+
+    visibleKeys.forEach((key) => {
       const tpl = Atelier.State.STARTER_TEMPLATES[key];
       const sample = tpl.build();
       const theme = Atelier.Themes.resolveTheme(sample.style);
@@ -225,14 +272,31 @@
     const jumpWrap = setupDropdown('jump-dropdown', 'jump-dropdown-btn');
     const starterWrap = setupDropdown('starter-dropdown', 'starter-dropdown-btn');
 
+    const isEditorPage = /\/editor(\/index\.html)?\/?$/i.test(window.location.pathname);
+    const urlTplParam = new URLSearchParams(window.location.search).get('tpl');
+
     function openTemplateGallery() {
+      if (isEditorPage) {
+        window.location.href = '../';
+        return;
+      }
       if (studioShell) studioShell.classList.add('hidden');
       if (galleryOverlay) galleryOverlay.classList.remove('hidden');
     }
 
     function openEditorWorkspace(tplKey) {
       if (!Atelier.Auth.isLoggedIn()) {
+        if (Atelier.Api && Atelier.Api.getToken && Atelier.Api.getToken()) {
+          pendingTemplateKey = tplKey || '__open__';
+          Atelier.Toast('Restoring your session…');
+          return;
+        }
         Atelier.Auth.openLoginModal(tplKey || null);
+        return;
+      }
+
+      if (!isEditorPage) {
+        window.location.href = `editor/index.html${tplKey ? '?tpl=' + encodeURIComponent(tplKey) : ''}`;
         return;
       }
 
@@ -278,6 +342,8 @@
       if (tplKey && Atelier.State.STARTER_TEMPLATES[tplKey]) {
         Atelier.Toast(`Editing "${Atelier.State.STARTER_TEMPLATES[tplKey].label}" live!`);
       }
+      const edLoader = document.getElementById('editor-youtube-loader');
+      if (edLoader) edLoader.classList.add('hidden');
     }
 
     function refreshTemplateViews() {
@@ -338,6 +404,22 @@
     // Render all templates immediately on Home Page without requiring login!
     applyWebConfigToUI();
     refreshTemplateViews();
+
+    const searchInput = document.getElementById('gallery-search-input');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        gallerySearchQuery = searchInput.value || '';
+        galleryLimit = 6;
+        refreshTemplateViews();
+      });
+    }
+    const loadMoreBtnEl = document.getElementById('gallery-load-more-btn');
+    if (loadMoreBtnEl) {
+      loadMoreBtnEl.addEventListener('click', () => {
+        galleryLimit += 6;
+        refreshTemplateViews();
+      });
+    }
 
     // Home Header "Open Editor ->" button (for logged-in users browsing Home)
     const openCurrentEditorBtn = document.getElementById('close-gallery-btn');
@@ -401,17 +483,37 @@
     if (mobEditBtn) mobEditBtn.addEventListener('click', () => setMobileView('edit'));
     if (mobPreviewBtn) mobPreviewBtn.addEventListener('click', () => setMobileView('preview'));
 
-    // Initialize Auth & Public Data Sync
-    Atelier.Auth.init({
-      onPublicDataLoaded: () => {
+    // Instant hydrate from sessionStorage while fresh DB syncs in background
+    try {
+      const cachedPub = sessionStorage.getItem('tms_public_cache');
+      if (cachedPub) {
+        Atelier.State.applyRemoteDatabase(JSON.parse(cachedPub));
         applyWebConfigToUI();
         refreshTemplateViews();
+      }
+    } catch (_) {}
+
+    // Initialize Auth & Public Data Sync
+    Atelier.Auth.init({
+      onPublicDataLoaded: (data) => {
+        try {
+          if (data && data.templates) sessionStorage.setItem('tms_public_cache', JSON.stringify(data));
+        } catch (_) {}
+        applyWebConfigToUI();
+        refreshTemplateViews();
+        if (isEditorPage && !Atelier.Auth.isLoggedIn() && !(Atelier.Api && Atelier.Api.getToken && Atelier.Api.getToken())) {
+          const edLoader = document.getElementById('editor-youtube-loader');
+          if (edLoader) edLoader.classList.add('hidden');
+          Atelier.Auth.openLoginModal(urlTplParam || null);
+        }
       },
       onAuthenticated: (_user, chosenTemplateKey, shouldOpenEditor) => {
         applyWebConfigToUI();
         refreshTemplateViews();
-        if (shouldOpenEditor) {
-          openEditorWorkspace(chosenTemplateKey);
+        if (isEditorPage || shouldOpenEditor || pendingTemplateKey) {
+          const targetKey = chosenTemplateKey || urlTplParam || (pendingTemplateKey === '__open__' ? null : pendingTemplateKey);
+          pendingTemplateKey = null;
+          openEditorWorkspace(targetKey);
         }
       },
       onLoggedOut: () => {

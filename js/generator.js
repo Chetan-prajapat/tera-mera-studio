@@ -143,6 +143,18 @@
         },
         colorTokens
       );
+      // Always omit date/venue block from Hero section
+      out = out.replace(/<div class="space-y-1 reveal-item">[\s\S]*?<\/div>\s*<\/div>/, '');
+      if (!state.couple.heroQuote) {
+        out = out.replace(/<blockquote[\s\S]*?<\/blockquote>/, '');
+      }
+      if (state.couple && state.couple.crest) {
+        out = out.replace(/(<[^>]*class="[^"]*tpl-hero-crest[^"]*"[^>]*>)[^<]*(<\/)/i, `$1${esc(state.couple.crest)}$2`);
+      }
+      if (editMode) {
+        out = out.replace(/class=(["'])([^"']*tpl-hero-crest[^"']*)\1/i, `class=$1$2 editable-inline$1 ${editable(editMode, 'couple.crest', true)}`);
+      }
+      return out;
     }
 
     return `
@@ -188,7 +200,7 @@
 
     const tplRow = findTemplateRecord(state);
     if (tplRow && tplRow.htmlCode) {
-      return applyTokens(
+      let out = applyTokens(
         tplRow.htmlCode,
         {
           SECTION_ID: esc(sec.id),
@@ -204,13 +216,13 @@
           PARTNER2: esc(state.couple.partner2),
           FAMILY_BLESSING: esc(state.couple.familyBlessing),
           HEADLINE: esc(state.couple.headline),
-          DISPLAY_DATE: esc(state.wedding.displayDate),
-          DISPLAY_TIME: esc(state.wedding.displayTime),
+          DISPLAY_DATE: state.effects.scratchTarget === 'date' ? 'Date Revealed Below ✨' : esc(state.wedding.displayDate),
+          DISPLAY_TIME: state.effects.scratchTarget === 'date' ? 'Scratch Card Below' : esc(state.wedding.displayTime),
           VENUE_NAME: esc(state.wedding.venueName),
           VENUE_ADDRESS: esc(state.wedding.venueAddress),
           HERO_QUOTE: esc(state.couple.heroQuote),
           HASHTAG: esc(state.couple.hashtag),
-          HERO_ACTIONS_HTML: heroActionsHtml,
+          HERO_ACTIONS_HTML: '',
           EDIT_CLASS: editMode ? 'editable-inline' : '',
           EDIT_BLESSING: editable(editMode, 'couple.familyBlessing', true),
           EDIT_PARTNER1: editable(editMode, 'couple.partner1', true),
@@ -221,10 +233,23 @@
           EDIT_VENUE_NAME: editable(editMode, 'wedding.venueName', true),
           EDIT_VENUE_ADDRESS: editable(editMode, 'wedding.venueAddress', true),
           EDIT_HERO_QUOTE: editable(editMode, 'couple.heroQuote', false),
-          EDIT_HASHTAG: editable(editMode, 'couple.hashtag', true)
+          EDIT_HASHTAG: editable(editMode, 'couple.hashtag', true),
+          EDIT_CREST: editable(editMode, 'couple.crest', true)
         },
         colorTokens
       );
+      // Always omit date/venue block from Hero section
+      out = out.replace(/<div class="space-y-1 reveal-item">[\s\S]*?<\/div>\s*<\/div>/, '');
+      if (!state.couple.heroQuote) {
+        out = out.replace(/<blockquote[\s\S]*?<\/blockquote>/, '');
+      }
+      if (state.couple && state.couple.crest) {
+        out = out.replace(/(<[^>]*class="[^"]*tpl-hero-crest[^"]*"[^>]*>)[^<]*(<\/)/i, `$1${esc(state.couple.crest)}$2`);
+      }
+      if (editMode) {
+        out = out.replace(/class=(["'])([^"']*tpl-hero-crest[^"']*)\1/i, `class=$1$2 editable-inline$1 ${editable(editMode, 'couple.crest', true)}`);
+      }
+      return out;
     }
 
     return `
@@ -322,6 +347,11 @@
       revealMain = state.effects.scratchMessage || 'We cannot wait to celebrate with you!';
       revealSub = `${state.couple.partner1} & ${state.couple.partner2}`;
       mainPath = 'effects.scratchMessage';
+    } else if (state.effects.scratchTarget === 'venue-countdown') {
+      revealTitle = 'Secret Venue & Countdown';
+      revealMain = state.wedding.venueName;
+      revealSub = `${state.wedding.venueAddress || ''} • ${state.wedding.displayDate}`;
+      mainPath = 'effects.scratchMessage';
     }
 
     return `
@@ -335,8 +365,17 @@
           <div class="scratch-card-frame">
             <div id="scratch-stage" class="scratch-stage">
               <div class="scratch-secret-content">
-                <span class="text-[11px] uppercase tracking-[0.26em] font-semibold" style="color:var(--accent)">${esc(revealTitle)}</span>
-                <p class="text-lg sm:text-xl font-semibold mt-2 leading-snug" style="font-family:var(--font-serif)">${esc(revealMain)}</p>
+                <span class="text-[11px] uppercase tracking-[0.26em] font-semibold ${editMode ? 'editable-inline' : ''}" style="color:var(--accent)" ${editable(editMode, 'effects.scratchTitle', true)}>${esc((state.effects && state.effects.scratchTitle) || revealTitle)}</span>
+                <p class="text-lg sm:text-xl font-semibold mt-2 leading-snug ${editMode && mainPath ? 'editable-inline' : ''}" style="font-family:var(--font-serif)" ${editMode && mainPath ? editable(editMode, mainPath, false) : ''}>${esc(revealMain)}</p>
+                ${
+                  state.effects.scratchTarget === 'venue-countdown'
+                    ? `<div id="scratch-mini-countdown" class="mt-1.5 text-xs font-semibold tracking-wider" style="color:var(--accent)"></div>
+                       <div class="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                         <a href="${esc(safeUrl(state.effects.scratchMapsUrl || state.wedding.mapsUrl || `https://maps.google.com/?q=${encodeURIComponent((state.wedding.venueName || '') + ' ' + (state.wedding.venueAddress || ''))}`, '#'))}" target="_blank" rel="noopener noreferrer" class="btn-outline-sm text-[11px]">📍 Get Directions ↗</a>
+                         <button type="button" id="scratch-calendar-btn" class="btn-outline-sm text-[11px]">📅 + Calendar (.ics)</button>
+                       </div>`
+                    : ''
+                }
                 <p class="text-xs mt-2 opacity-80 ${editMode && mainPath ? 'editable-inline' : ''}" ${editMode && mainPath ? editable(editMode, mainPath, false) : ''}>${esc(revealSub)}</p>
               </div>
               ${
@@ -1019,6 +1058,68 @@
     `;
   }
 
+  function renderFamilySection(sec, secIdx, total, decor, editMode) {
+    return `
+      <section id="section-family" data-sec-id="${esc(sec.id)}" class="section-shell section-pad relative z-10">
+        ${renderSectionToolbar(editMode, sec, secIdx, total)}
+        <div class="max-w-3xl mx-auto text-center reveal-item">
+          <p class="section-eyebrow ${editMode ? 'editable-inline' : ''}" ${editable(editMode, `sections.${secIdx}.eyebrow`, true)}>${esc(sec.eyebrow || 'With Blessings Of')}</p>
+          <h2 class="section-heading mt-1 ${editMode ? 'editable-inline' : ''}" ${editable(editMode, `sections.${secIdx}.heading`, true)}>${esc(sec.heading || 'Our Beloved Families')}</h2>
+          <div class="my-4">${decor.dividerSvg}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="luxury-card p-6 text-center">
+              <div class="text-xs uppercase tracking-widest opacity-70 mb-1 ${editMode ? 'editable-inline' : ''}" ${editable(editMode, `sections.${secIdx}.brideLabel`, true)}>${esc(sec.brideLabel || "Bride's Family")}</div>
+              <p class="text-base font-semibold ${editMode ? 'editable-inline' : ''}" style="font-family:var(--font-serif)" ${editable(editMode, `sections.${secIdx}.brideParents`, false)}>${esc(sec.brideParents || 'Smt. Sunita & Shri Sanjay Kumar')}</p>
+            </div>
+            <div class="luxury-card p-6 text-center">
+              <div class="text-xs uppercase tracking-widest opacity-70 mb-1 ${editMode ? 'editable-inline' : ''}" ${editable(editMode, `sections.${secIdx}.groomLabel`, true)}>${esc(sec.groomLabel || "Groom's Family")}</div>
+              <p class="text-base font-semibold ${editMode ? 'editable-inline' : ''}" style="font-family:var(--font-serif)" ${editable(editMode, `sections.${secIdx}.groomParents`, false)}>${esc(sec.groomParents || 'Smt. Seema & Shri Satpal Singh')}</p>
+            </div>
+          </div>
+          <p class="mt-4 text-sm italic opacity-85 ${editMode ? 'editable-inline' : ''}" ${editable(editMode, `sections.${secIdx}.eldersNote`, false)}>${esc(sec.eldersNote || '')}</p>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderWelcomersSection(sec, secIdx, total, decor, editMode) {
+    return `
+      <section id="section-welcomers" data-sec-id="${esc(sec.id)}" class="section-shell section-pad relative z-10">
+        ${renderSectionToolbar(editMode, sec, secIdx, total)}
+        <div class="max-w-3xl mx-auto text-center reveal-item">
+          <p class="section-eyebrow ${editMode ? 'editable-inline' : ''}" ${editable(editMode, `sections.${secIdx}.eyebrow`, true)}>${esc(sec.eyebrow || 'Warm Welcome')}</p>
+          <h2 class="section-heading mt-1 ${editMode ? 'editable-inline' : ''}" ${editable(editMode, `sections.${secIdx}.heading`, true)}>${esc(sec.heading || 'Awaiting Your Presence')}</h2>
+          <div class="my-4">${decor.dividerSvg}</div>
+          <div class="luxury-card p-6 sm:p-8 text-center">
+            <p class="text-base font-medium leading-relaxed ${editMode ? 'editable-inline' : ''}" style="font-family:var(--font-serif)" ${editable(editMode, `sections.${secIdx}.hostsList`, false)}>${esc(sec.hostsList || 'All Brothers, Sisters, Uncles, Aunts & Dear Friends')}</p>
+            <p class="mt-3 text-sm italic opacity-85 ${editMode ? 'editable-inline' : ''}" ${editable(editMode, `sections.${secIdx}.welcomeNote`, false)}>${esc(sec.welcomeNote || '')}</p>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderQuickActionsSection(sec, secIdx, total, state, decor, editMode) {
+    const mapHref = safeUrl(
+      state.wedding.mapsUrl || `https://maps.google.com/?q=${encodeURIComponent((state.wedding.venueName || '') + ' ' + (state.wedding.venueAddress || ''))}`,
+      '#'
+    );
+    return `
+      <section id="section-quick-actions" data-sec-id="${esc(sec.id)}" class="section-shell section-pad relative z-10">
+        ${renderSectionToolbar(editMode, sec, secIdx, total)}
+        <div class="max-w-xl mx-auto text-center reveal-item">
+          <p class="section-eyebrow ${editMode ? 'editable-inline' : ''}" ${editable(editMode, `sections.${secIdx}.eyebrow`, true)}>${esc(sec.eyebrow || 'Save The Date & Venue')}</p>
+          <h2 class="section-heading mt-1 ${editMode ? 'editable-inline' : ''}" ${editable(editMode, `sections.${secIdx}.heading`, true)}>${esc(sec.heading || 'Quick Actions')}</h2>
+          <div class="my-4">${decor.dividerSvg}</div>
+          <div class="luxury-card p-6 flex flex-wrap items-center justify-center gap-3">
+            <button type="button" id="hero-calendar-btn" class="btn-primary-pill">📅 Add to Calendar (.ics)</button>
+            <a href="${esc(mapHref)}" target="_blank" rel="noopener noreferrer" class="btn-outline-sm px-5 py-2.5">📍 Get Directions ↗</a>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
   function renderCustomSection(sec, secIdx, total, decor, editMode) {
     const ctaHref = safeUrl(sec.ctaUrl, '');
     return `
@@ -1073,6 +1174,9 @@
         if (sec.type === 'story') return renderStorySection(sec, idx, total, state, decor, editMode);
         if (sec.type === 'gallery') return renderGallerySection(sec, idx, total, state, theme, editMode);
         if (sec.type === 'rsvp') return renderRsvpSection(sec, idx, total, state, decor, editMode);
+        if (sec.type === 'family') return renderFamilySection(sec, idx, total, decor, editMode);
+        if (sec.type === 'welcomers') return renderWelcomersSection(sec, idx, total, decor, editMode);
+        if (sec.type === 'quick-actions') return renderQuickActionsSection(sec, idx, total, state, decor, editMode);
         if (sec.type === 'custom') return renderCustomSection(sec, idx, total, decor, editMode);
         return '';
       })
@@ -2344,7 +2448,8 @@
     .scratch-stage {
       position: relative;
       width: 100%;
-      height: 180px;
+      min-height: 210px;
+      padding: 1.25rem 1rem 1.75rem;
       border-radius: 0.9rem;
       overflow: hidden;
       border: 1px dashed var(--surface-border);
@@ -2355,9 +2460,21 @@
       user-select: none;
     }
     .scratch-secret-content {
-      padding: 1.25rem;
+      padding: 0.5rem 0.75rem;
       text-align: center;
       z-index: 1;
+      width: 100%;
+    }
+    .scratch-edit-preview-note {
+      position: absolute;
+      bottom: 6px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 10px;
+      opacity: 0.6;
+      pointer-events: none;
+      z-index: 3;
     }
     .scratch-canvas {
       position: absolute;
@@ -3123,8 +3240,10 @@ try {
       /* ================= COUNTDOWN CLOCK ================= */
       (function initCountdown() {
         var grid = document.getElementById('countdown-grid');
-        if (!grid) return;
+        var miniCd = document.getElementById('scratch-mini-countdown');
+        if (!grid && !miniCd) return;
         var targetTime = new Date(CFG.wedding && CFG.wedding.dateISO ? CFG.wedding.dateISO : '').getTime();
+        var scratchTargetTime = new Date((CFG.effects && CFG.effects.scratchDateISO) || (CFG.wedding && CFG.wedding.dateISO) || '').getTime();
         var statusMsg = document.getElementById('countdown-status-msg');
         var prevVals = {};
 
@@ -3151,6 +3270,17 @@ try {
             mins: pad2(m),
             secs: pad2(s)
           };
+
+          if (miniCd) {
+            var sDiff = isNaN(scratchTargetTime) ? diff : Math.max(0, scratchTargetTime - Date.now());
+            var sSec = Math.floor(sDiff / 1000);
+            var sd = Math.floor(sSec / 86400);
+            var sh = Math.floor((sSec % 86400) / 3600);
+            var sm = Math.floor((sSec % 3600) / 60);
+            var ss = sSec % 60;
+            miniCd.textContent = sDiff <= 0 ? '🎉 Celebration Day!' : (sd > 99 ? String(sd) : pad2(sd)) + 'd • ' + pad2(sh) + 'h • ' + pad2(sm) + 'm • ' + pad2(ss) + 's';
+          }
+          if (!grid) return;
 
           Object.keys(map).forEach(function (unit) {
             var valStr = map[unit];
@@ -3481,6 +3611,18 @@ try {
             (CFG.wedding.venueName || '') + ', ' + (CFG.wedding.venueAddress || ''),
             CFG.wedding.calendarDescription || 'Join us to celebrate!',
             CFG.wedding.dateISO
+          );
+        });
+      }
+
+      var scratchCalBtn = document.getElementById('scratch-calendar-btn');
+      if (scratchCalBtn) {
+        scratchCalBtn.addEventListener('click', function () {
+          downloadIcs(
+            (CFG.coupleNames || 'Wedding') + ' — Special Celebration',
+            (CFG.wedding.venueName || '') + ', ' + (CFG.wedding.venueAddress || ''),
+            (CFG.effects && CFG.effects.scratchMessage) || CFG.wedding.calendarDescription || 'Join us to celebrate!',
+            (CFG.effects && CFG.effects.scratchDateISO) || CFG.wedding.dateISO
           );
         });
       }

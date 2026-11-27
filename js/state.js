@@ -115,6 +115,44 @@
       }
     },
     {
+      type: 'family',
+      label: 'Family Details',
+      desc: 'Parents, grandparents & family elders',
+      singleton: true,
+      defaults: {
+        label: 'Family Details',
+        eyebrow: 'With Blessings Of',
+        heading: 'Our Beloved Families',
+        brideParents: 'Smt. Sunita & Shri Sanjay Kumar',
+        groomParents: 'Smt. Seema & Shri Satpal Singh',
+        eldersNote: 'With the blessings of grandparents & elders of both families'
+      }
+    },
+    {
+      type: 'welcomers',
+      label: 'Welcomers & Hosts',
+      desc: 'Warm welcome note & host family names',
+      singleton: true,
+      defaults: {
+        label: 'Welcomers & Hosts',
+        eyebrow: 'Warm Welcome',
+        heading: 'Awaiting Your Presence',
+        hostsList: 'All Brothers, Sisters, Uncles, Aunts & Dear Friends',
+        welcomeNote: 'Your presence is the greatest blessing on our auspicious day.'
+      }
+    },
+    {
+      type: 'quick-actions',
+      label: 'Calendar & Directions',
+      desc: 'Add to Calendar (.ics) & Google Maps buttons',
+      singleton: true,
+      defaults: {
+        label: 'Calendar & Directions',
+        eyebrow: 'Save The Date & Venue',
+        heading: 'Quick Actions'
+      }
+    },
+    {
       type: 'custom',
       label: 'Custom Text Block',
       desc: 'Personal blessing, family note, or welcome letter',

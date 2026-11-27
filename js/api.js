@@ -137,6 +137,18 @@
     });
   }
 
+  async function fetchUserTemplates() {
+    return postAction({ action: 'listUserTemplates', token: getToken() });
+  }
+
+  async function saveUserTemplate(tplRecord) {
+    return postAction({ action: 'saveUserTemplate', token: getToken(), template: tplRecord });
+  }
+
+  async function deleteUserTemplate(key) {
+    return postAction({ action: 'deleteUserTemplate', token: getToken(), key });
+  }
+
   Atelier.Api = {
     APPS_SCRIPT_URL,
     getToken,
@@ -148,6 +160,9 @@
     logout,
     saveTemplate,
     deleteTemplate,
+    fetchUserTemplates,
+    saveUserTemplate,
+    deleteUserTemplate,
     saveGrandEntrances,
     saveItineraryDesigns,
     saveWebConfig
