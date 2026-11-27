@@ -277,7 +277,7 @@
 
     function openTemplateGallery() {
       if (isEditorPage) {
-        window.location.href = '../';
+        window.location.href = 'index.html';
         return;
       }
       if (studioShell) studioShell.classList.add('hidden');
